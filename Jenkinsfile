@@ -45,6 +45,7 @@ pipeline {
             steps {
                 sh '''
                     . "${VENV_DIR}/bin/activate"
+                    export PYTHONPATH="$PWD"
                     pytest -q
                 '''
             }
