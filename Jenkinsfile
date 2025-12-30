@@ -8,7 +8,7 @@ pipeline {
     }
 
     environment {
-        REPO_URL   = 'https://github.com/<YOU>/<REPO>.git'
+        REPO_URL   = 'https://github.com/skibidicatstoodles/flask-jenkins-ci.git'
         BRANCH     = 'main'
         CREDS_ID   = 'github-pat'
         VENV_DIR   = '.venv'
