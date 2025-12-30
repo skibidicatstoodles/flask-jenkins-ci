@@ -4,20 +4,18 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
-        skipDefaultCheckout(true)
+        skipDefaultCheckout(true)   // we will do explicit checkout in our own stage
     }
 
     environment {
-        REPO_URL   = 'https://github.com/skibidicatstoodles/flask-jenkins-ci.git'
-        BRANCH     = 'main'
-        CREDS_ID   = 'github-pat'
-        VENV_DIR   = '.venv'
-        BUILD_DIR  = 'build'
-        ARTIFACT   = "flaskapp-${BUILD_NUMBER}.tar.gz"
-        DEPLOY_DIR = "/tmp/flask_deploy/flaskapp"
+        REPO_URL    = 'https://github.com/skibidicatstoodles/flask-jenkins-ci.git'
+        BRANCH      = 'main'
+        CREDS_ID    = 'github-pat'
+        VENV_DIR    = '.venv'
+        BUILD_DIR   = 'build'
+        ARTIFACT    = "flaskapp-${BUILD_NUMBER}.tar.gz"
+        DEPLOY_DIR  = "/tmp/flask_deploy/flaskapp"
     }
-
-    triggers { githubPush() }
 
     stages {
         stage('Clone Repository') {
@@ -57,8 +55,11 @@ pipeline {
                 sh '''
                     rm -rf "${BUILD_DIR}"
                     mkdir -p "${BUILD_DIR}"
+
+                    # package everything except venv + build output + git metadata
                     tar --exclude="${VENV_DIR}" --exclude="${BUILD_DIR}" --exclude=".git" \
                         -czf "${BUILD_DIR}/${ARTIFACT}" .
+
                     ls -lah "${BUILD_DIR}"
                 '''
             }
@@ -70,6 +71,7 @@ pipeline {
                     rm -rf "${DEPLOY_DIR}"
                     mkdir -p "${DEPLOY_DIR}"
                     tar -xzf "${BUILD_DIR}/${ARTIFACT}" -C "${DEPLOY_DIR}"
+
                     echo "Deployed to: ${DEPLOY_DIR}"
                     ls -la "${DEPLOY_DIR}"
                 '''
@@ -78,6 +80,14 @@ pipeline {
     }
 
     post {
-        always { archiveArtifacts artifacts: 'build/*.tar.gz', fingerprint: true }
+        always {
+            archiveArtifacts artifacts: 'build/*.tar.gz', fingerprint: true
+        }
+        success {
+            echo 'Pipeline completed successfully.'
+        }
+        failure {
+            echo 'Pipeline failed. Copy console output into your write-up (errors section).'
+        }
     }
 }
