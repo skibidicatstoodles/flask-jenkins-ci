@@ -1,0 +1,83 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+    }
+
+    environment {
+        REPO_URL   = 'https://github.com/<YOU>/<REPO>.git'
+        BRANCH     = 'main'
+        CREDS_ID   = 'github-pat'
+        VENV_DIR   = '.venv'
+        BUILD_DIR  = 'build'
+        ARTIFACT   = "flaskapp-${BUILD_NUMBER}.tar.gz"
+        DEPLOY_DIR = "/tmp/flask_deploy/flaskapp"
+    }
+
+    triggers { githubPush() }
+
+    stages {
+        stage('Clone Repository') {
+            steps {
+                cleanWs()
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "*/${BRANCH}"]],
+                    userRemoteConfigs: [[url: "${REPO_URL}", credentialsId: "${CREDS_ID}"]]
+                ])
+                sh 'ls -la'
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                    python3 -m venv "${VENV_DIR}"
+                    . "${VENV_DIR}/bin/activate"
+                    python -m pip install --upgrade pip
+                    pip install -r requirements.txt
+                '''
+            }
+        }
+
+        stage('Run Unit Tests') {
+            steps {
+                sh '''
+                    . "${VENV_DIR}/bin/activate"
+                    pytest -q
+                '''
+            }
+        }
+
+        stage('Build Application') {
+            steps {
+                sh '''
+                    rm -rf "${BUILD_DIR}"
+                    mkdir -p "${BUILD_DIR}"
+                    tar --exclude="${VENV_DIR}" --exclude="${BUILD_DIR}" --exclude=".git" \
+                        -czf "${BUILD_DIR}/${ARTIFACT}" .
+                    ls -lah "${BUILD_DIR}"
+                '''
+            }
+        }
+
+        stage('Deploy Application (Simulated)') {
+            steps {
+                sh '''
+                    rm -rf "${DEPLOY_DIR}"
+                    mkdir -p "${DEPLOY_DIR}"
+                    tar -xzf "${BUILD_DIR}/${ARTIFACT}" -C "${DEPLOY_DIR}"
+                    echo "Deployed to: ${DEPLOY_DIR}"
+                    ls -la "${DEPLOY_DIR}"
+                '''
+            }
+        }
+    }
+
+    post {
+        always { archiveArtifacts artifacts: 'build/*.tar.gz', fingerprint: true }
+    }
+}
